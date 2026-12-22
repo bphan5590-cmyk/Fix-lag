@@ -1,4 +1,4 @@
--- LocalScript: Xóa 70% đồ họa + X-Ray
+-- LocalScript: Xóa 100% đồ họa + X-Ray
 -- Đặt trong StarterPlayer > StarterPlayerScripts
 
 local Players = game:GetService("Players")
@@ -7,27 +7,26 @@ local Lighting = game:GetService("Lighting")
 local Terrain = workspace:FindFirstChildOfClass("Terrain")
 
 -- ========== Cấu hình ==========
-local REMOVE_PERCENT = 0.7      -- Xóa 70% đối tượng đồ họa
-local XRAY_TRANSPARENCY = 0.7   -- Độ trong suốt X-Ray (0 = đặc, 1 = hoàn toàn trong suốt)
-local XRAY_ENABLED = true       -- Có bật X-Ray hay không
+local REMOVE_PERCENT = 1.0      -- 1.0 = xóa 100%
+local XRAY_TRANSPARENCY = 0.7   -- Độ trong suốt X-Ray
+local XRAY_ENABLED = true       -- Bật/tắt X-Ray
 
--- ========== Bước 1: Tối ưu hóa ánh sáng và hiệu ứng hậu kỳ ==========
+-- ========== Bước 1: Tối ưu ánh sáng ==========
 local function optimizeLighting()
     Lighting.GlobalShadows = false
     Lighting.FogEnd = 9e9
     Lighting.Brightness = 1
 
-    -- Tắt hiệu ứng hậu kỳ nặng
     for _, effect in pairs(Lighting:GetChildren()) do
-        if effect:IsA("PostProcessEffect") 
-           or effect:IsA("BloomEffect") 
+        if effect:IsA("PostProcessEffect")
+           or effect:IsA("BloomEffect")
            or effect:IsA("SunRaysEffect") then
             effect.Enabled = false
         end
     end
 end
 
--- ========== Bước 2: Đơn giản hóa Terrain ==========
+-- ========== Bước 2: Tối ưu Terrain ==========
 local function optimizeTerrain()
     if Terrain then
         Terrain.Decoration = false
@@ -38,7 +37,7 @@ local function optimizeTerrain()
     end
 end
 
--- ========== Bước 3: Thu thập tất cả BasePart có thể xử lý ==========
+-- ========== Bước 3: Thu thập BasePart (bỏ qua nhân vật người chơi) ==========
 local function collectParts()
     local parts = {}
     for _, obj in ipairs(workspace:GetDescendants()) do
@@ -47,7 +46,7 @@ local function collectParts()
             if player.Character and obj:IsDescendantOf(player.Character) then
                 continue
             end
-            -- Bỏ qua nhân vật người chơi khác (để có thể nhìn thấy họ)
+            -- Bỏ qua nhân vật người chơi khác
             local model = obj:FindFirstAncestorOfClass("Model")
             if model and Players:GetPlayerFromCharacter(model) then
                 continue
@@ -58,26 +57,24 @@ local function collectParts()
     return parts
 end
 
--- ========== Bước 4: Xóa ngẫu nhiên 70% đồ họa ==========
-local function removeGraphics(parts)
+-- ========== Bước 4: Xóa 100% đồ họa ==========
+local function removeAllGraphics(parts)
     local total = #parts
     local removeCount = math.floor(total * REMOVE_PERCENT)
 
-    -- Xáo trộn ngẫu nhiên
+    -- Xáo trộn ngẫu nhiên (vẫn giữ để nếu sau này đổi % thì vẫn hoạt động)
     for i = total, 2, -1 do
         local j = math.random(1, i)
         parts[i], parts[j] = parts[j], parts[i]
     end
 
-    -- Xóa 70% đầu tiên
     for i = 1, removeCount do
         parts[i]:Destroy()
     end
 
-    print(string.format("[Xóa đồ họa] Đã xóa %d / %d đối tượng (%.0f%%)", 
+    print(string.format("[Xóa đồ họa] Đã xóa %d / %d đối tượng (%.0f%%)",
         removeCount, total, REMOVE_PERCENT * 100))
 
-    -- Trả về 30% còn lại để xử lý X-Ray
     local remaining = {}
     for i = removeCount + 1, total do
         table.insert(remaining, parts[i])
@@ -88,6 +85,10 @@ end
 -- ========== Bước 5: Áp dụng X-Ray cho phần còn lại ==========
 local function applyXRay(parts)
     if not XRAY_ENABLED then return end
+    if #parts == 0 then
+        print("[X-Ray] Không còn đối tượng nào để áp dụng X-Ray")
+        return
+    end
 
     for _, part in ipairs(parts) do
         part.LocalTransparencyModifier = XRAY_TRANSPARENCY
@@ -111,10 +112,10 @@ local function main()
         return
     end
 
-    local remainingParts = removeGraphics(allParts)
+    local remainingParts = removeAllGraphics(allParts)
     applyXRay(remainingParts)
 
-    print("[Hoàn tất] Đã xóa 70% đồ họa và áp dụng X-Ray cho phần còn lại")
+    print("[Hoàn tất] Đã xóa 100% đồ họa" .. (XRAY_ENABLED and " và áp dụng X-Ray" or ""))
 end
 
 main()
